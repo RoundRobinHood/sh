@@ -2,8 +2,11 @@ package sh
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
+	"path/filepath"
+	"strconv"
 
 	"mvdan.cc/sh/v3/expand"
 	"mvdan.cc/sh/v3/syntax"
@@ -15,12 +18,18 @@ type Runner struct {
 	Commands       []Command
 	Stdin          io.Reader
 	Stdout, Stderr io.Writer
+	FS             any
+
+	StopOnError bool
 
 	cfg    *expand.Config
 	cmdMap map[string]Command
 }
 
 func (r *Runner) init() error {
+	if r.Env == nil {
+		r.Env = map[string]string{}
+	}
 	if r.cfg == nil {
 		r.cfg = &expand.Config{
 			Env: EnvImplementation{
@@ -38,6 +47,10 @@ func (r *Runner) init() error {
 		cmdMap[cmd.Identifier()] = cmd
 	}
 	r.cmdMap = cmdMap
+
+	if _, ok := r.Env["?"]; !ok {
+		r.Env["?"] = "0"
+	}
 
 	return nil
 }
@@ -57,7 +70,15 @@ func (r *Runner) RunText(ctx context.Context, input io.Reader) error {
 	return r.RunNode(ctx, file)
 }
 
-func (r *Runner) RunNode(ctx context.Context, node syntax.Node) error {
+func (r *Runner) RunNode(ctx context.Context, node syntax.Node) (err error) {
+	defer func() {
+		var exit ExitStatus
+		if err == nil {
+			r.Env["?"] = "0"
+		} else if errors.As(err, &exit) {
+			r.Env["?"] = fmt.Sprint(int(exit))
+		}
+	}()
 	if err := r.init(); err != nil {
 		return err
 	}
@@ -70,7 +91,39 @@ func (r *Runner) RunNode(ctx context.Context, node syntax.Node) error {
 				return err
 			}
 
-			if cmd, ok := r.cmdMap[args[0]]; !ok {
+			if args[0] == "cd" {
+				if len(args) == 1 {
+					return nil
+				}
+				if len(args) > 2 {
+					fmt.Fprint(r.Stderr, "cd: too many arguments")
+					return ExitStatus(1)
+				}
+				path := ""
+				if args[1][0] != '/' {
+					path = filepath.Clean(filepath.Join(r.Env["PWD"], args[1]))
+				} else {
+					path = filepath.Clean(args[1])
+				}
+				if handler, ok := r.FS.(StatHandler); ok {
+					if info, err := handler.Stat(ctx, path); err != nil {
+						fmt.Fprintf(r.Stderr, "cd: couldn't stat: %v", err)
+						return ExitStatus(1)
+					} else {
+						if info.Type != FileDir {
+							fmt.Fprintf(r.Stderr, "cd: can't cd: %q is not a directory", path)
+							return ExitStatus(1)
+						}
+						if !info.Executable {
+							fmt.Fprintf(r.Stderr, "cd: invalid permissions to cd into %q", path)
+							return ExitStatus(1)
+						}
+					}
+				}
+
+				r.Env["PWD"] = path
+				return nil
+			} else if cmd, ok := r.cmdMap[args[0]]; !ok {
 				fmt.Fprintf(r.Stderr, "%s: command does not exist", args[0])
 				return ExitStatus(1)
 			} else {
@@ -95,10 +148,20 @@ func (r *Runner) RunNode(ctx context.Context, node syntax.Node) error {
 	case *syntax.File:
 		for _, stmt := range base.Stmts {
 			if err := r.RunNode(ctx, stmt); err != nil {
-				return err
+				var exit ExitStatus
+				if errors.As(err, &exit) && !r.StopOnError {
+					r.Env["?"] = fmt.Sprint(int(exit))
+				} else {
+					return err
+				}
 			}
 		}
-		return nil
+		exit, _ := strconv.Atoi(r.Env["?"])
+		if exit != 0 {
+			return ExitStatus(exit)
+		} else {
+			return nil
+		}
 	default:
 		return fmt.Errorf("Unrecognized node type: %T", node)
 	}

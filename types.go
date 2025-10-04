@@ -64,3 +64,24 @@ type ExitStatus int
 func (e ExitStatus) Error() string {
 	return fmt.Sprintf("Command exited with ExitStatus: %d", int(e))
 }
+
+type FileType int
+
+const (
+	FileNone FileType = iota
+	FileRegular
+	FileDir
+	FileSymlink
+)
+
+type FileInfo struct {
+	Type       FileType
+	Executable bool
+	Readable   bool
+	Writable   bool
+	Target     string
+}
+
+type StatHandler interface {
+	Stat(ctx context.Context, path string) (FileInfo, error)
+}
