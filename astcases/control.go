@@ -1,4 +1,4 @@
-package astcases
+package main
 
 // Logical and flow-control structures.
 

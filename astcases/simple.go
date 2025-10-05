@@ -1,4 +1,4 @@
-package astcases
+package main
 
 // Simple command structures — basic commands, arguments, env expansions.
 

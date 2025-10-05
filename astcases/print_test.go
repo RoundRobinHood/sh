@@ -1,4 +1,4 @@
-package astcases
+package main
 
 import (
 	"fmt"
@@ -8,11 +8,6 @@ import (
 
 	"mvdan.cc/sh/v3/syntax"
 )
-
-type Case struct {
-	Name string
-	Src  string
-}
 
 // Gather all test categories.
 func All() []Case {

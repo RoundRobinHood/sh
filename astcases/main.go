@@ -12,7 +12,7 @@ import (
 func main() {
 	fmt.Println("🔍 Shell AST REPL")
 	fmt.Println("Type a shell command or script line and press Enter.")
-	fmt.Println("Type 'exit' or Ctrl+D to quit.\n")
+	fmt.Printf("Type 'exit' or Ctrl+D to quit.\n\n")
 
 	parser := syntax.NewParser()
 	scanner := bufio.NewScanner(os.Stdin)

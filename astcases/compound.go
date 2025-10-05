@@ -1,4 +1,4 @@
-package astcases
+package main
 
 // Compound and grouping syntax.
 

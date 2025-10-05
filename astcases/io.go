@@ -1,4 +1,4 @@
-package astcases
+package main
 
 // Redirection and pipes.
 
