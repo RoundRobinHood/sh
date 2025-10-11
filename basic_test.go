@@ -1,4 +1,4 @@
-package sh
+package sh_test
 
 import (
 	"bytes"
@@ -6,6 +6,8 @@ import (
 	"io"
 	"strings"
 	"testing"
+
+	"github.com/RoundRobinHood/sh"
 )
 
 // ---- mock commands ----
@@ -14,7 +16,7 @@ import (
 type Echo struct{}
 
 func (Echo) Identifier() string { return "echo" }
-func (Echo) Run(ctx CommandContext) int {
+func (Echo) Run(ctx sh.CommandContext) int {
 	for i, arg := range ctx.Args[1:] {
 		if i > 0 {
 			io.WriteString(ctx.Stdout, " ")
@@ -29,7 +31,7 @@ func (Echo) Run(ctx CommandContext) int {
 type Cat struct{}
 
 func (Cat) Identifier() string { return "cat" }
-func (Cat) Run(ctx CommandContext) int {
+func (Cat) Run(ctx sh.CommandContext) int {
 	_, err := io.Copy(ctx.Stdout, ctx.Stdin)
 	if err != nil {
 		return 1
@@ -39,7 +41,7 @@ func (Cat) Run(ctx CommandContext) int {
 
 // ---- helpers ----
 
-func newRunner(stdin io.Reader, stdout, stderr io.Writer, env map[string]string) *Runner {
+func newRunner(stdin io.Reader, stdout, stderr io.Writer, env map[string]string) *sh.Runner {
 	if stdin == nil {
 		rIn, wIn := io.Pipe()
 		wIn.Close()
@@ -48,9 +50,9 @@ func newRunner(stdin io.Reader, stdout, stderr io.Writer, env map[string]string)
 	if env == nil {
 		env = map[string]string{}
 	}
-	return &Runner{
+	return &sh.Runner{
 		Env:      env,
-		Commands: []Command{Echo{}, Cat{}},
+		Commands: []sh.Command{Echo{}, Cat{}},
 		Stdin:    stdin,
 		Stdout:   stdout,
 		Stderr:   stderr,

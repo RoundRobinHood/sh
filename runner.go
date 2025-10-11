@@ -5,7 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"path/filepath"
+	"slices"
 	"strconv"
 
 	"mvdan.cc/sh/v3/expand"
@@ -53,6 +55,22 @@ func (r *Runner) init() error {
 	}
 
 	return nil
+}
+
+func (r *Runner) Clone() *Runner {
+	newEnv := map[string]string{}
+	maps.Copy(newEnv, r.Env)
+	newCommands := slices.Clone(r.Commands)
+
+	return &Runner{
+		Env:         newEnv,
+		Commands:    newCommands,
+		Stdin:       r.Stdin,
+		Stdout:      r.Stdout,
+		Stderr:      r.Stderr,
+		FS:          r.FS,
+		StopOnError: r.StopOnError,
+	}
 }
 
 // RunText takes in a string with the current runner information and executes it.
@@ -143,6 +161,42 @@ func (r *Runner) RunNode(ctx context.Context, node syntax.Node) (err error) {
 			}
 		}
 		return nil
+	case *syntax.BinaryCmd:
+		switch base.Op {
+		case syntax.AndStmt:
+			xErr := r.RunNode(ctx, base.X)
+			if xErr != nil {
+				return xErr
+			}
+
+			return r.RunNode(ctx, base.Y)
+		case syntax.OrStmt:
+			xErr := r.RunNode(ctx, base.X)
+			if xErr == nil {
+				return nil
+			}
+
+			return r.RunNode(ctx, base.Y)
+		case syntax.Pipe:
+			x_runner := r.Clone()
+			y_runner := r.Clone()
+
+			y_stdin, x_stdout := io.Pipe()
+			x_runner.Stdout = x_stdout
+			y_runner.Stdin = y_stdin
+
+			go func() {
+				x_runner.RunNode(ctx, base.X)
+				x_stdout.Close()
+			}()
+
+			err := y_runner.RunNode(ctx, base.Y)
+			y_stdin.Close()
+
+			return err
+		default:
+			return fmt.Errorf("Unrecognized binary Op: %v", base.Op)
+		}
 	case *syntax.Stmt:
 		return r.RunNode(ctx, base.Cmd)
 	case *syntax.File:

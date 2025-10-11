@@ -23,16 +23,6 @@ func (fs *MemFS) Stat(ctx context.Context, path string) (sh.FileInfo, error) {
 	return sh.FileInfo{Type: sh.FileNone}, fmt.Errorf("file not found: %s", path)
 }
 
-// --- Minimal dummy command to test unknown command handling ---
-type DummyCommand struct{}
-
-func (c DummyCommand) Identifier() string { return "echo" }
-
-func (c DummyCommand) Run(ctx sh.CommandContext) int {
-	fmt.Fprintln(ctx.Stdout, strings.Join(ctx.Args[1:], " "))
-	return 0
-}
-
 // --- Test function ---
 func TestRunnerCD(t *testing.T) {
 	ctx := context.Background()
@@ -60,7 +50,7 @@ func TestRunnerCD(t *testing.T) {
 		Stdin:    strings.NewReader(""),
 		Stdout:   &stdout,
 		Stderr:   &stderr,
-		Commands: []sh.Command{DummyCommand{}},
+		Commands: []sh.Command{Echo{}},
 	}
 
 	tests := []struct {
@@ -124,7 +114,7 @@ func TestRunnerCDAndEcho(t *testing.T) {
 		Stdin:    strings.NewReader(""),
 		Stdout:   &stdout,
 		Stderr:   &stderr,
-		Commands: []sh.Command{DummyCommand{}},
+		Commands: []sh.Command{Echo{}},
 	}
 
 	tests := []struct {
@@ -202,7 +192,7 @@ func TestRunnerExitCodeTracking(t *testing.T) {
 		Stdin:       strings.NewReader(""),
 		Stdout:      &stdout,
 		Stderr:      &stderr,
-		Commands:    []sh.Command{DummyCommand{}},
+		Commands:    []sh.Command{Echo{}},
 		StopOnError: false, // continue even after failures
 	}
 
