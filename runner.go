@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"maps"
+	"os"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -24,8 +25,9 @@ type Runner struct {
 
 	StopOnError bool
 
-	cfg    *expand.Config
-	cmdMap map[string]Command
+	currentCtx context.Context
+	cfg        *expand.Config
+	cmdMap     map[string]Command
 }
 
 func (r *Runner) init() error {
@@ -36,6 +38,28 @@ func (r *Runner) init() error {
 		r.cfg = &expand.Config{
 			Env: EnvImplementation{
 				ExportedEnv: r.Env,
+			},
+			CmdSubst: func(w io.Writer, cs *syntax.CmdSubst) error {
+				syntax.DebugPrint(os.Stdout, cs)
+				subsh := r.Clone()
+				subsh.Stdout = w
+
+				ctx := context.Background()
+				if r.currentCtx != nil {
+					ctx = r.currentCtx
+				}
+
+				err := subsh.RunNode(ctx, &syntax.File{
+					Name:  "",
+					Stmts: cs.Stmts,
+					Last:  cs.Last,
+				})
+				var s ExitStatus
+				if err != nil && !errors.As(err, &s) {
+					return err
+				} else {
+					return nil
+				}
 			},
 		}
 	}
@@ -89,6 +113,7 @@ func (r *Runner) RunText(ctx context.Context, input io.Reader) error {
 }
 
 func (r *Runner) RunNode(ctx context.Context, node syntax.Node) (err error) {
+	syntax.DebugPrint(os.Stdout, node)
 	defer func() {
 		var exit ExitStatus
 		if err == nil {
