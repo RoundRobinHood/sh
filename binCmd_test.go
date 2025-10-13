@@ -131,7 +131,7 @@ func TestLogicCmds(t *testing.T) {
 		},
 		{
 			"error what || echo hi",
-			"",
+			"hi\n",
 			"what",
 			false,
 		},
@@ -167,7 +167,7 @@ func TestLogicCmds(t *testing.T) {
 				t.Errorf("cmd %q: expected error result, got none", tt.cmd)
 			}
 		}
-		if !strings.Contains(stderr.String(), tt.wantErrStr) {
+		if stderr.String() != tt.wantErrStr {
 			t.Errorf("cmd %q: wrong error: want %q, got %q", tt.cmd, tt.wantErrStr, stderr.String())
 		}
 
