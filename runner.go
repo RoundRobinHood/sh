@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io"
 	"maps"
-	"os"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -40,7 +39,6 @@ func (r *Runner) init() error {
 				ExportedEnv: r.Env,
 			},
 			CmdSubst: func(w io.Writer, cs *syntax.CmdSubst) error {
-				syntax.DebugPrint(os.Stdout, cs)
 				subsh := r.Clone()
 				subsh.Stdout = w
 
@@ -113,7 +111,6 @@ func (r *Runner) RunText(ctx context.Context, input io.Reader) error {
 }
 
 func (r *Runner) RunNode(ctx context.Context, node syntax.Node) (err error) {
-	syntax.DebugPrint(os.Stdout, node)
 	defer func() {
 		var exit ExitStatus
 		if err == nil {
